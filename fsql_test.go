@@ -159,6 +159,24 @@ func TestRun_Multiple(t *testing.T) {
 	}
 }
 
+func TestRun_Limit(t *testing.T) {
+	for input, want := range map[string]string{
+		"SELECT name FROM ./testdata LIMIT 1":                        "testdata\n",
+		"SELECT name FROM ./testdata WHERE name REGEXP ^g.* limit 1": "garply\n",
+		"SELECT name FROM ./testdata/baz, ./testdata/foo LIMIT 1":    "baz\n",
+		"SELECT name FROM ./testdata LIMIT 0":                        "",
+	} {
+		if got := DoRun(input); got != want {
+			t.Fatalf("%s: got %q, want %q", input, got, want)
+		}
+	}
+	for _, suffix := range []string{"", " -1", " 1.5", " 1 extra"} {
+		if err := Run("SELECT name FROM ./testdata LIMIT" + suffix); err == nil {
+			t.Errorf("expected an error for LIMIT%s", suffix)
+		}
+	}
+}
+
 func TestRun_Name(t *testing.T) {
 	type Case struct {
 		query    string
