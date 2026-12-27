@@ -1,8 +1,10 @@
 package parser
 
 import (
+	"errors"
 	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/kashav/fsql/query"
@@ -33,7 +35,23 @@ func (p *parser) parse(input string) (*query.Query, error) {
 	if err := p.parseWhereClause(q); err != nil {
 		return nil, err
 	}
+	if p.atLimit() {
+		p.current = nil
+		value := p.expect(tokenizer.Identifier)
+		if value == nil {
+			return nil, p.currentError()
+		}
+		n, err := strconv.Atoi(value.Raw)
+		if err != nil || n < 0 || p.tokenizer.Next() != nil {
+			return nil, errors.New("expected a non-negative integer after LIMIT")
+		}
+		q.Limit = &n
+	}
 	return q, nil
+}
+
+func (p *parser) atLimit() bool {
+	return p.current != nil && p.current.Type == tokenizer.Identifier && strings.EqualFold(p.current.Raw, "limit")
 }
 
 // parseSelectClause parses the SELECT clause of the query.
@@ -71,7 +89,7 @@ func (p *parser) parseSelectClause(q *query.Query) error {
 func (p *parser) parseFromClause(q *query.Query) error {
 	if p.expect(tokenizer.From) == nil {
 		err := p.currentError()
-		if p.expect(tokenizer.Identifier) != nil {
+		if !p.atLimit() && p.expect(tokenizer.Identifier) != nil {
 			// No FROM, but an identifier -> malformed query.
 			return err
 		}
@@ -107,7 +125,7 @@ func (p *parser) parseFromClause(q *query.Query) error {
 func (p *parser) parseWhereClause(q *query.Query) error {
 	if p.expect(tokenizer.Where) == nil {
 		err := p.currentError()
-		if p.expect(tokenizer.Identifier) == nil {
+		if p.atLimit() || p.expect(tokenizer.Identifier) == nil {
 			return nil
 		}
 		return err

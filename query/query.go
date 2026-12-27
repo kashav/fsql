@@ -1,6 +1,7 @@
 package query
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +16,7 @@ type Query struct {
 	SourceAliases map[string]string
 
 	ConditionTree *ConditionNode
+	Limit         *int
 }
 
 // NewQuery returns a pointer to a Query.
@@ -43,12 +45,18 @@ func (q *Query) HasAttribute(attributes ...string) bool {
 	return false
 }
 
+var errLimitReached = errors.New("result limit reached")
+
 // Execute runs the query by walking the full path of each source and
 // evaluating the condition tree for each file. This method calls workFunc on
 // each "successful" file.
 func (q *Query) Execute(workFunc interface{}) error {
+	if q.Limit != nil && *q.Limit == 0 {
+		return nil
+	}
 	seen := map[string]bool{}
 	excluder := &regexpExclude{exclusions: q.Sources["exclude"]}
+	walk := q.walkFunc(seen, excluder, workFunc)
 
 	for _, src := range q.Sources["include"] {
 		// TODO: Improve our method of detecting if src is a glob pattern. This
@@ -56,24 +64,22 @@ func (q *Query) Execute(workFunc interface{}) error {
 		// doesn't recognize these as part of a directory.
 		//
 		// Pattern reference: https://golang.org/pkg/path/filepath/#Match.
+		paths := []string{src}
 		if strings.ContainsAny(src, "*?") {
 			// If src does _resemble_ a glob pattern, we find all matches and
 			// evaluate the condition tree against each.
-			matches, err := filepath.Glob(src)
+			var err error
+			paths, err = filepath.Glob(src)
 			if err != nil {
 				return err
 			}
-
-			for _, match := range matches {
-				if err = filepath.Walk(match, q.walkFunc(seen, excluder, workFunc)); err != nil {
-					return err
-				}
-			}
-			continue
 		}
-
-		if err := filepath.Walk(src, q.walkFunc(seen, excluder, workFunc)); err != nil {
-			return err
+		for _, path := range paths {
+			if err := filepath.Walk(path, walk); err == errLimitReached {
+				return nil
+			} else if err != nil {
+				return err
+			}
 		}
 	}
 
@@ -84,6 +90,7 @@ func (q *Query) Execute(workFunc interface{}) error {
 // against the given file.
 func (q *Query) walkFunc(seen map[string]bool, excluder Excluder,
 	workFunc interface{}) filepath.WalkFunc {
+	count := 0
 	return func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -114,6 +121,10 @@ func (q *Query) walkFunc(seen map[string]bool, excluder Excluder,
 			return err
 		}
 		workFunc.(func(string, os.FileInfo, map[string]interface{}))(path, info, results)
+		count++
+		if q.Limit != nil && count == *q.Limit {
+			return errLimitReached
+		}
 		return nil
 	}
 }
