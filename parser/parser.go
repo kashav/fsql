@@ -35,23 +35,10 @@ func (p *parser) parse(input string) (*query.Query, error) {
 	if err := p.parseWhereClause(q); err != nil {
 		return nil, err
 	}
-	if p.atLimit() {
-		p.current = nil
-		value := p.expect(tokenizer.Identifier)
-		if value == nil {
-			return nil, p.currentError()
-		}
-		n, err := strconv.Atoi(value.Raw)
-		if err != nil || n < 0 || p.tokenizer.Next() != nil {
-			return nil, errors.New("expected a non-negative integer after LIMIT")
-		}
-		q.Limit = &n
+	if err := p.parseLimitClause(q); err != nil {
+		return nil, err
 	}
 	return q, nil
-}
-
-func (p *parser) atLimit() bool {
-	return p.current != nil && p.current.Type == tokenizer.Identifier && strings.EqualFold(p.current.Raw, "limit")
 }
 
 // parseSelectClause parses the SELECT clause of the query.
@@ -63,12 +50,13 @@ func (p *parser) parseSelectClause(q *query.Query) error {
 	if p.expect(tokenizer.Select) == nil {
 		if p.current == nil || p.current.Type == tokenizer.Identifier {
 			showAll = false
-		} else if p.current.Type == tokenizer.From || p.current.Type == tokenizer.Where {
-			// No SELECT and next token is FROM/WHERE, show all!
+		} else if p.current.Type == tokenizer.From || p.current.Type == tokenizer.Where ||
+			p.current.Type == tokenizer.Limit {
+			// No SELECT and next token is FROM/WHERE/LIMIT, show all!
 			showAll = true
 		} else {
-			// No SELECT and next token is not Identifier nor FROM/WHERE -> malformed
-			// input.
+			// No SELECT and next token is not Identifier nor FROM/WHERE/LIMIT ->
+			// malformed input.
 			return p.currentError()
 		}
 	} else if current := p.expect(tokenizer.Identifier); current != nil {
@@ -89,7 +77,7 @@ func (p *parser) parseSelectClause(q *query.Query) error {
 func (p *parser) parseFromClause(q *query.Query) error {
 	if p.expect(tokenizer.From) == nil {
 		err := p.currentError()
-		if !p.atLimit() && p.expect(tokenizer.Identifier) != nil {
+		if p.expect(tokenizer.Identifier) != nil {
 			// No FROM, but an identifier -> malformed query.
 			return err
 		}
@@ -125,7 +113,7 @@ func (p *parser) parseFromClause(q *query.Query) error {
 func (p *parser) parseWhereClause(q *query.Query) error {
 	if p.expect(tokenizer.Where) == nil {
 		err := p.currentError()
-		if p.atLimit() || p.expect(tokenizer.Identifier) == nil {
+		if p.expect(tokenizer.Identifier) == nil {
 			return nil
 		}
 		return err
@@ -135,6 +123,25 @@ func (p *parser) parseWhereClause(q *query.Query) error {
 		return err
 	}
 	q.ConditionTree = root
+
+	return nil
+}
+
+// parseLimitClause parses the LIMIT clause of the query.
+func (p *parser) parseLimitClause(q *query.Query) error {
+	if p.expect(tokenizer.Limit) == nil {
+		return nil
+	}
+
+	value := p.expect(tokenizer.Identifier)
+	if value == nil {
+		return p.currentError()
+	}
+	limit, err := strconv.Atoi(value.Raw)
+	if err != nil || limit < 0 || p.tokenizer.Next() != nil {
+		return errors.New("expected a non-negative integer after LIMIT")
+	}
+	q.Limit = &limit
 
 	return nil
 }

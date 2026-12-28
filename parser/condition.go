@@ -16,7 +16,7 @@ func (p *parser) parseConditionTree() (*query.ConditionNode, error) {
 	errFailedToParse := errors.New("failed to parse conditions")
 
 	for {
-		if p.current = p.tokenizer.Next(); p.current == nil || p.atLimit() {
+		if p.current = p.tokenizer.Next(); p.current == nil || p.current.Type == tokenizer.Limit {
 			break
 		}
 

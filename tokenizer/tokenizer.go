@@ -85,6 +85,8 @@ func (t *Tokenizer) Next() *Token {
 			tok.Type = From
 		case "WHERE":
 			tok.Type = Where
+		case "LIMIT":
+			tok.Type = Limit
 		case "AS":
 			tok.Type = As
 		case "OR":
