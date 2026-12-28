@@ -15,6 +15,7 @@ func TestTokenizer_NextTokenType(t *testing.T) {
 		{input: "SELECT", expected: Select},
 		{input: "FROM", expected: From},
 		{input: "WHERE", expected: Where},
+		{input: "LIMIT", expected: Limit},
 		{input: "AS", expected: As},
 		{input: "OR", expected: Or},
 		{input: "AND", expected: And},

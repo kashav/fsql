@@ -15,6 +15,7 @@ func TestToken_TokenTypeString(t *testing.T) {
 		{tt: From, expected: "from"},
 		{tt: As, expected: "as"},
 		{tt: Where, expected: "where"},
+		{tt: Limit, expected: "limit"},
 		{tt: Or, expected: "or"},
 		{tt: And, expected: "and"},
 		{tt: Not, expected: "not"},
