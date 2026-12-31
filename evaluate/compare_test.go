@@ -54,6 +54,14 @@ func TestCmpAlpha(t *testing.T) {
 		},
 
 		{
+			input:    Input{o: Opts{Operator: tokenizer.Like}, a: "abc", b: "%"},
+			expected: Expected{result: true, err: nil},
+		},
+		{
+			input:    Input{o: Opts{Operator: tokenizer.Like}, a: "", b: "%"},
+			expected: Expected{result: true, err: nil},
+		},
+		{
 			input:    Input{o: Opts{Operator: tokenizer.Like}, a: "abc", b: "%a%"},
 			expected: Expected{result: true, err: nil},
 		},

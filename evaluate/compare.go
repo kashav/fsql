@@ -19,7 +19,9 @@ func cmpAlpha(o *Opts, a, b interface{}) (result bool, err error) {
 		result = a.(string) != b.(string)
 	case tokenizer.Like:
 		aStr, bStr := a.(string), b.(string)
-		if strings.HasPrefix(bStr, "%") && strings.HasSuffix(bStr, "%") {
+		if bStr == "%" {
+			result = true
+		} else if strings.HasPrefix(bStr, "%") && strings.HasSuffix(bStr, "%") {
 			result = strings.Contains(aStr, bStr[1:len(bStr)-1])
 		} else if strings.HasPrefix(bStr, "%") {
 			result = strings.HasSuffix(aStr, bStr[1:])
