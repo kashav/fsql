@@ -3,12 +3,56 @@ package parser
 import (
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/kashav/fsql/query"
 	"github.com/kashav/fsql/tokenizer"
 )
+
+func TestConditionParser_SizeUnits(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "1gb")
+	if err := os.WriteFile(path, make([]byte, 1536), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(condition string) (bool, error) {
+		q, err := Run("SELECT name FROM '" + path + "' WHERE " + condition)
+		if err != nil {
+			return false, err
+		}
+		matched := false
+		err = q.Execute(func(string, os.FileInfo, map[string]interface{}) { matched = true })
+		return matched, err
+	}
+
+	for _, tc := range []struct {
+		condition string
+		want      bool
+	}{
+		{"size > 1gb", false},
+		{"size < 1MB", true},
+		{"size = 1.5kB", true},
+		{"size > 1536B", false},
+		{"size >= 1536", true},
+		{"FORMAT(size, KB) = 1.5", true},
+		{"name = 1gb AND size > 1kb", true},
+	} {
+		got, err := run(tc.condition)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.condition, err)
+		}
+		if got != tc.want {
+			t.Errorf("%s: got %t, want %t", tc.condition, got, tc.want)
+		}
+	}
+	for _, condition := range []string{"size > 1TB", "size = 1..5kb", "FORMAT(size, KB) > 1MB"} {
+		if _, err := run(condition); err == nil {
+			t.Errorf("%s: expected an error", condition)
+		}
+	}
+}
 
 func TestConditionParser_ExpectCorrectCondition(t *testing.T) {
 	type Expected struct {

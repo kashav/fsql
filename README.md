@@ -224,6 +224,8 @@ The table below lists currently-supported modifiers. Note that the first paramet
 
   Specify the size unit. One of: `B` (byte), `KB` (kilobyte), `MB` (megabyte), or `GB` (gigabyte).
 
+  In a `WHERE` clause, you can append the unit directly to the number. For example, `size > 1gb` is equivalent to `FORMAT(size, GB) > 1`. Units are case-insensitive.
+
 - **`layout`**:
 
   Specify the time layout. One of: [`ISO`](https://en.wikipedia.org/wiki/ISO_8601), [`UNIX`](https://en.wikipedia.org/wiki/Unix_time), or [custom](https://golang.org/pkg/time/#Time.Format). Custom layouts must be provided in reference to the following date: `Mon Jan 2 15:04:05 -0700 MST 2006`.
