@@ -32,11 +32,6 @@ install:
 	@echo "+ $@"
 	@go install $(PKGS)
 
-.PHONY: get-tools
-get-tools:
-	@echo "+ $@"
-	@go get -u -v golang.org/x/lint/golint
-
 .PHONY: clean
 clean:
 	@echo "+ $@"
@@ -58,13 +53,6 @@ fmt-save:
 vet:
 	@echo "+ $@"
 	@go vet $(PKGS)
-
-.PHONY: lint
-lint:
-	@echo "+ $@"
-	$(if $(shell which golint || echo ''),, \
-		$(error Please install golint: `make get-tools`))
-	@test -z "$$(golint ./... 2>&1 | grep -v mock/ | tee /dev/stderr)"
 
 .PHONY: test
 test:

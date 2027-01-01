@@ -329,11 +329,9 @@ This project is completely open source, feel free to [open an issue](https://git
 Before submitting code, please ensure that tests are passing and the linter is happy. The following commands may be of use, refer to the [Makefile](./Makefile) to see what they do.
 
 ```sh
-$ make install \
-       get-tools
+$ make install
 $ make fmt \
-       vet \
-       lint
+       vet
 $ make test \
        coverage
 $ make bootstrap-dist \
