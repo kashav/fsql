@@ -3,6 +3,7 @@ package parser
 import (
 	"errors"
 	"os"
+	"regexp"
 
 	"github.com/oleiade/lane"
 
@@ -98,6 +99,8 @@ func (p *parser) parseConditionTree() (*query.ConditionNode, error) {
 	return node, nil
 }
 
+var sizeWithUnit = regexp.MustCompile(`(?i)^([0-9]*\.?[0-9]+)([kmg]?b)$`)
+
 // parseCondition parses and returns the next condition.
 func (p *parser) parseCondition() (*query.Condition, error) {
 	cond := &query.Condition{}
@@ -170,6 +173,18 @@ func (p *parser) parseCondition() (*query.Condition, error) {
 		return nil, p.currentError()
 	}
 	cond.Value = token.Raw
+
+	// Treat size > 1gb as FORMAT(size, gb) > 1.
+	if cond.Attribute == "size" && len(modifiers) == 0 {
+		switch cond.Operator {
+		case tokenizer.Equals, tokenizer.NotEquals, tokenizer.GreaterThan,
+			tokenizer.GreaterThanEquals, tokenizer.LessThan, tokenizer.LessThanEquals:
+			if parts := sizeWithUnit.FindStringSubmatch(token.Raw); parts != nil {
+				cond.Value = parts[1]
+				cond.AttributeModifiers = []query.Modifier{{Name: "FORMAT", Arguments: []string{parts[2]}}}
+			}
+		}
+	}
 	return cond, nil
 }
 
